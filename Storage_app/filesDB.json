@@ -1,0 +1,26 @@
+[
+   {
+      "id": "1",
+      "name": "something"
+   },
+   {
+      "id": "a4e63c76-944f-4c12-aa28-401160c47aeb",
+      "extension": ".mp4",
+      "name": "Education.mp4"
+   },
+   {
+      "id": "b6115881-badd-469d-ae31-c57ec6d832d0",
+      "extension": "",
+      "name": "vite_project"
+   },
+   {
+      "id": "8d084f3c-b7e1-458c-b2e4-e92f129a5c1e",
+      "extension": ".mp4",
+      "name": "vite_project.mp4"
+   },
+   {
+      "id": "c60e4758-e156-407d-a897-3cdc2d9cb044",
+      "extension": ".jpg",
+      "name": "puri.jpg"
+   }
+]
