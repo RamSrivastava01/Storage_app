@@ -1,2 +1,11 @@
+<<<<<<< HEAD
 node_modules
 ./Storage_app/storage/images
+=======
+@"
+node_modules/
+.env
+storage/*
+!storage/.gitkeep
+"@ > .gitignore
+>>>>>>> 69d7370 (added mini database system to file App)
