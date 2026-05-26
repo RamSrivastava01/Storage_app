@@ -7,103 +7,74 @@ import crypto from 'crypto'
 import filesData from '../filesDb.json' with {type: 'json'}
 import directoriesData from '../directoryDB.json' with {type: "json"}
 
+
+
 const router = express.Router();
-
-router.post("/:fileName", (req, res) => {
-
-   const { fileName } = req.params
+// File Post Route
+router.post("/{:parentDirId}", (req, res) => {
+   const parentDirId = req.params.parentDirId || directoriesData[0].id
+   const filename = req.headers.filename || "untitled"
    const id = crypto.randomUUID();
-   const parentDirId = req.headers.parentdirid || directoriesData[0].id
-
-   try {
-      const extension = path.extname(fileName);
-      const fullPath = `${id}${extension}`
-
-
-
-      // const filePath = path.join(
-
-      //    "./storage",
-      //    ...dirname
-      // );
-      const writeStream = createWriteStream(`./storage/${fullPath}`);
-      req.pipe(writeStream);
-
-      req.on("end", async () => {
-         filesData.push({
-            id, extension, name: fileName, parentDirId
-         })
-         const parentDirData = directoriesData.find((directoryData) => directoryData.id === parentDirId)
-         parentDirData.files.push(id);
-         await writeFile("./filesDB.json", JSON.stringify(filesData))
-         await writeFile("./directoryDB.json", JSON.stringify(directoriesData))
-
-         res.json({ message: "File Uploaded successfully!!" })
+   const extension = path.extname(filename);
+   const fullFileName = `${id}${extension}`;
+   const writeStream = createWriteStream(`./storage/${fullFileName}`);
+   req.pipe(writeStream);
+   req.on("end", async () => {
+      filesData.push({
+         id,
+         extension,
+         name: filename,
+         parentDirId,
       })
-
-   }
-   // 
-   catch (err) {
-
-      console.error(err);
-
-      res.status(500).json({
-         message: "Upload Failed",
-      });
-   }
+      const parentDirData = directoriesData.find((directoryData) => directoryData.id === parentDirId)
+      parentDirData.files.push(id)
+      try {
+         await writeFile('./filesDB.json', JSON.stringify(filesData))
+         await writeFile('./directoryDB.json', JSON.stringify(directoriesData))
+         return res.status(201).json({ message: "File Uploaded" });
+      } catch (error) {
+         // if we do next here then the error is catched by the global middleware. 
+         // Global middleware catches all the request sent by any route. if next() is called
+         res.status(404).json({ message: "Something went wrong while creating the File" })
+      }
+   });
 });
+
+//File Get Route
 
 router.get("/:id", (req, res) => {
+   console.log(req.url)
+   const { id } = req.params
+   const fileData = filesData.find((file) => file.id === id)
 
-   try {
-
-      const { id } = req.params;
-      const fileData = filesData.find((file) => file.id === id)
-
-      const filePath = path.join(
-         // import.meta.dirname,
-         process.cwd(),
-         `./storage/${id}${fileData.extension}`,
-
-      );
-
-
-
-
-      if (req.query.action === "download") {
-
-         res.set(
-            "Content-Disposition",
-            `attachment; filename = ${fileData.name}`
-         );
-      }
-
-      res.sendFile(filePath);
-
-
-   } catch (err) {
-
-      console.error(err);
-
-      res.status(500).json({
-         message: "File Read Failed",
-      });
+   if (!fileData) {
+      return res.status(404).json({ message: `${id} does not exist` })
    }
+
+   if (req.query.action === "download") {
+      res.set("Content-Disposition", `attachment; filename=${fileData.name}`);
+   }
+   res.sendFile(`${process.cwd()}/storage/${id}${fileData.extension}`, (err) => {
+      // console.log(err);
+      if (!res.headersSent && err) {
+         return res.status(404).json({ error: "File not found!" });
+      }
+   });
 });
 
-///========RENAMING FILE===========<
+// File Patch Route
 
 router.patch("/:id", async (req, res) => {
 
+
+
+   const { id } = req.params;
+   console.log({ body: req.body })
+   const fileData = filesData.find((file) => file.id === id)
+   fileData.name = req.body.newFilename;
    try {
-
-      const { id } = req.params;
-      console.log({ body: req.body })
-      const fileData = filesData.find((file) => file.id === id)
-      fileData.name = req.body.newFilename;
-
       await writeFile("./filesDB.json", JSON.stringify(filesData))
-      res.json({
+      return res.json({
          message: "Renamed Successfully",
       });
 
@@ -111,22 +82,24 @@ router.patch("/:id", async (req, res) => {
 
       console.error(err);
 
-      res.status(500).json({
+      return res.status(500).json({
          message: "Rename Failed",
       });
    }
 });
 
-// >>>>>>>============= Deleting A file=============<
+// File Delete Route
 
 router.delete("/:id", async (req, res) => {
 
+   const { id } = req.params;
+   const fileIndex = filesData.findIndex((file) => file.id === id)
+   if (fileIndex == -1) {
+      return res.status(404).json({ message: "File is not available" })
+   }
+   const fileData = filesData[fileIndex]
+
    try {
-
-      const { id } = req.params;
-      const fileIndex = filesData.findIndex((file) => file.id === id)
-      const fileData = filesData[fileIndex]
-
       await rm(`./storage/${id}${fileData.extension}`, { recursive: true });
       filesData.splice(fileIndex, 1)
       const parentDirData = directoriesData.find((directoryData) => directoryData.id === fileData.parentDirId)
@@ -136,7 +109,7 @@ router.delete("/:id", async (req, res) => {
       await writeFile("./filesDB.json", JSON.stringify(filesData))
       await writeFile("./directoryDB.json", JSON.stringify(directoriesData))
 
-      res.json({
+      return res.json({
          message: "File Deleted Successfully",
       });
 
@@ -144,7 +117,7 @@ router.delete("/:id", async (req, res) => {
 
       console.error(err);
 
-      res.status(404).json({
+      return res.status(404).json({
          message: "File Not Found",
       });
    }
